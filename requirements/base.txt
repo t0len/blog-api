@@ -1,4 +1,6 @@
-Django
+Django==5.2.19
 djangorestframework
 djangorestframework-simplejwt
 python-decouple
+django-unfold==0.108.0
+Faker==40.44.0

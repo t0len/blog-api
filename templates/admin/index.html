@@ -1,0 +1,58 @@
+{% extends "admin/base.html" %}
+
+{% load i18n unfold %}
+
+{% block content %}
+    <div class="flex flex-col gap-6">
+        {% component "unfold/components/flex.html" with class="flex-wrap gap-4" %}
+            {% component "unfold/components/card.html" with href=users_url class="min-w-48 grow" %}
+                {% component "unfold/components/text.html" %}
+                    {% trans "Users" %}
+                {% endcomponent %}
+                {% component "unfold/components/title.html" %}
+                    {{ users_total }}
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with href=published_url class="min-w-48 grow" %}
+                {% component "unfold/components/text.html" %}
+                    {% trans "Published posts" %}
+                {% endcomponent %}
+                {% component "unfold/components/title.html" %}
+                    {{ published_total }}
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with href=drafts_url class="min-w-48 grow" %}
+                {% component "unfold/components/text.html" %}
+                    {% trans "Drafts" %}
+                {% endcomponent %}
+                {% component "unfold/components/title.html" %}
+                    {{ drafts_total }}
+                {% endcomponent %}
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with href=comments_url class="min-w-48 grow" %}
+                {% component "unfold/components/text.html" %}
+                    {% trans "Comments" %}
+                {% endcomponent %}
+                {% component "unfold/components/title.html" %}
+                    {{ comments_total }}
+                {% endcomponent %}
+            {% endcomponent %}
+        {% endcomponent %}
+
+        {% component "unfold/components/card.html" with title="Posts per category" %}
+            {% component "unfold/components/chart/bar.html" with data=posts_chart height=320 %}{% endcomponent %}
+        {% endcomponent %}
+
+        {% component "unfold/components/card.html" with title="Top authors" %}
+            {% component "unfold/components/table.html" with table=authors_table card_included=1 striped=1 %}{% endcomponent %}
+        {% endcomponent %}
+
+        {% component "unfold/components/card.html" with title="Published vs drafts" %}
+            {% component "unfold/components/progress.html" with title="Published" description=published_share_label value=published_share %}{% endcomponent %}
+            {% component "unfold/components/progress.html" with title="Drafts" description=draft_share_label value=draft_share class="mt-4" %}{% endcomponent %}
+        {% endcomponent %}
+    </div>
+{% endblock %}
