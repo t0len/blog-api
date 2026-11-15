@@ -10,7 +10,7 @@ from django.db import transaction
 from django.utils.text import slugify
 from django.utils import timezone
 from faker import Faker
-
+from datetime import datetime, timedelta
 
 from apps.auths.models import User
 from apps.blog.models import Category, Post, Comment, Tag
@@ -33,6 +33,13 @@ MAX_TAGS_PER_POST = 5
 MIN_COMMENT_SENTENCES = 1
 MAX_COMMENT_SENTENCES = 3
 POST_PARAGRAPH_COUNT = 4
+
+
+POST_DATE_SPAN_DAYS = 365
+EDITED_POST_RATIO = 0.3
+MIN_EDIT_DELAY_DAYS = 1
+MAX_EDIT_DELAY_DAYS = 30
+SECONDS_PER_DAY = 24 * 60 * 60
 
 SUMMARY_LABEL_WIDTH = 11
 SUMMARY_COUNT_WIDTH = 4
@@ -85,6 +92,29 @@ def unique_slug(base: str, used: set[str]) -> str:
     used.add(candidate)
     return candidate
 
+
+def assign_post_dates(posts: list[Post], now: datetime) -> None:
+    span_seconds = POST_DATE_SPAN_DAYS * SECONDS_PER_DAY
+    for post in posts:
+        created_at = now - timedelta(seconds=random.randint(0, span_seconds))
+        if random.random() < EDITED_POST_RATIO:
+            delay_days = random.randint(MIN_EDIT_DELAY_DAYS, MAX_EDIT_DELAY_DAYS)
+            updated_at = created_at + timedelta(days=delay_days)
+            if updated_at > now:
+                updated_at = now
+        else:
+            updated_at = created_at
+        post.created_at = created_at
+        post.updated_at = updated_at
+
+def assign_comment_dates(comments: list[Comment], now: datetime) -> None:
+    for comment in comments:
+        start = comment.post.created_at
+        span_seconds = int((now - start).total_seconds())
+        if span_seconds < 0:
+            span_seconds = 0
+        comment.created_at = start + timedelta(seconds=random.randint(0, span_seconds))
+
 def unique_email(first_name: str, last_name: str, used: set[str]) -> str:
     local = slugify(f"{first_name}.{last_name}") or "user"
     email = f"{local}@example.com"
@@ -135,8 +165,9 @@ class Command(BaseCommand):
             users_created = self._create_users(users_count)
             categories_created = self._create_named(Category, CATEGORY_NAMES)
             tags_created = self._create_named(Tag, TAG_NAMES)
-            posts_created = self._create_posts(posts_count)
-            comments_created = self._create_comments(comments_count)
+            posts = self._create_posts(posts_count)
+            posts_created = len(posts)
+            comments_created = self._create_comments(comments_count, posts)
 
         rows = (
             ("Users", users_created),
@@ -215,16 +246,15 @@ class Command(BaseCommand):
         model.objects.bulk_create(objects)
         return len(objects)
 
-    def _create_posts(self, count: int) -> int:
+    def _create_posts(self, count: int) -> list[Post]:
         if count == 0:
-            return 0
+            return []
         authors = list(User.objects.all())
         if not authors:
             raise CommandError("No users available to assign as authors for posts.")
         categories = list(Category.objects.all())
         tags = list(Tag.objects.all())
         used_slugs = {slug for slug in Post.objects.values_list("slug", flat=True)}
-        now = timezone.now()
         published_count = scaled_count(count, PUBLISHED_POST_RATIO)
         uncategorized_count = scaled_count(count, UNCATEGORIZED_POST_RATIO)
         posts: list[Post] = []
@@ -244,29 +274,33 @@ class Command(BaseCommand):
                     author=random.choice(authors),
                     category=category,
                     status = status,
-                    created_at=now,
-                    updated_at=now,
                 )
             )
             tag_count = random.randint(MIN_TAGS_PER_POST, min(MAX_TAGS_PER_POST, len(tags)))
             tag_plans.append(random.sample(tags, tag_count) if tag_count else [])
         created = Post.objects.bulk_create(posts)
+        now = timezone.now()
+        assign_post_dates(created, now)
+        Post.objects.bulk_update(created, ["created_at", "updated_at"])
         for post, chosen_tags in zip(created, tag_plans, strict=True):
             if chosen_tags:
                 post.tags.set(chosen_tags)
-        return len(created)
+        return created
 
-    def _create_comments(self, count: int) -> int:
+    def _create_comments(self, count: int, new_posts: list[Post]) -> int:
         if count == 0:
             return 0
-        published_posts = list(Post.objects.filter(status=PostStatus.PUBLISHED))
+        new_published = [post for post in new_posts if post.status == PostStatus.PUBLISHED]
+        published = Post.objects.filter(status=PostStatus.PUBLISHED)
+        new_ids = [post.pk for post in new_published]
+        if new_ids:
+            published = published.exclude(pk__in=new_ids)
+        published_posts = new_published + list(published)
         if not published_posts:
             raise CommandError("Cannot create comments because there are no published posts")
         authors = list(User.objects.all())
         if not authors:
             raise CommandError("Cannot create comments because there are no users")
-
-        now = timezone.now()
         comments = [
             Comment(
                 post=random.choice(published_posts),
@@ -274,9 +308,11 @@ class Command(BaseCommand):
                 body=" ".join(
                     fake.sentence() for _ in range(random.randint(MIN_COMMENT_SENTENCES, MAX_COMMENT_SENTENCES))
                 ),
-                created_at = now,
             )
             for _ in range(count)
         ]
-        Comment.objects.bulk_create(comments)
-        return len(comments)
+        created = Comment.objects.bulk_create(comments)
+        now = timezone.now()
+        assign_comment_dates(created, now)
+        Comment.objects.bulk_update(created, ["created_at"])
+        return len(created)
