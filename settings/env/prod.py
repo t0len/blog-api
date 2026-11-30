@@ -1,16 +1,17 @@
+"""Production settings. debug is off and database is Postgresql"""
 from settings.base import *  
 
-from settings.conf import DB_HOST, DB_NAME, DB_PASSWORD, DB_PORT, DB_USER
+from settings import conf
 
 DEBUG = False
 
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': DB_NAME,
-        'USER': DB_USER,
-        'PASSWORD': DB_PASSWORD,
-        'HOST': DB_HOST,
-        'PORT': DB_PORT,
+        'NAME': conf.DB_NAME,
+        'USER': conf.DB_USER,
+        'PASSWORD': conf.DB_PASSWORD,
+        'HOST': conf.DB_HOST,
+        'PORT': conf.DB_PORT,
     }
 }

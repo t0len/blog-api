@@ -26,7 +26,6 @@ from django.utils import timezone
 from django.utils.text import slugify
 
 from apps.blog.models import Category, Comment, Post, Tag, User
-from apps.blog.constants import PostStatus
 
 PAGE_SIZE = 10
 NEWEST_POSTS_LIMIT = 5
@@ -46,7 +45,7 @@ def categories_by_name() -> QuerySet[Category]:
     return Category.objects.order_by("name")
 
 def published_posts() -> QuerySet[Post]:
-    return Post.objects.filter(status=PostStatus.PUBLISHED).order_by("-created_at")
+    return Post.objects.filter(status=Post.Status.PUBLISHED).order_by("-created_at")
 
 def newest_published_posts() -> QuerySet[Post]:
     return published_posts()[:NEWEST_POSTS_LIMIT]
@@ -58,7 +57,7 @@ def active_users_count() -> int:
     return User.objects.filter(is_active=True, is_staff=False).count()
 
 def has_drafts() -> bool:
-    return Post.objects.filter(status=PostStatus.DRAFT).exists()
+    return Post.objects.filter(status=Post.Status.DRAFT).exists()
 
 def published_posts_page(page: int) -> QuerySet[Post]:
     start = (page - 1) * PAGE_SIZE
@@ -87,7 +86,7 @@ def posts_between(start: date, end: date) -> QuerySet[Post]:
     return Post.objects.filter(created_at__date__gte=start, created_at__date__lte=end)
 
 def author_published_posts(email: str) -> QuerySet[Post]:
-    return Post.objects.filter(status=PostStatus.PUBLISHED, author__email__iexact=email)
+    return Post.objects.filter(status=Post.Status.PUBLISHED, author__email__iexact=email)
 
 def posts_with_tag(tag_slug: str) -> QuerySet[Post]:
     return Post.objects.filter(tags__slug=tag_slug)
@@ -96,7 +95,7 @@ def comments_in_category(category_slug: str) -> QuerySet[Comment]:
     return Comment.objects.filter(post__category__slug=category_slug)
 
 def users_with_published_posts() -> QuerySet[User]:
-    return User.objects.filter(posts__status=PostStatus.PUBLISHED).distinct()
+    return User.objects.filter(posts__status=Post.Status.PUBLISHED).distinct()
 
 def posts_without_tags() -> QuerySet[Post]:
     return Post.objects.filter(tags__isnull=True)
@@ -112,7 +111,7 @@ def search_posts(text: str) -> QuerySet[Post]:
 
 def published_posts_missing_info() -> QuerySet[Post]:
     return (
-        Post.objects.filter(status=PostStatus.PUBLISHED)
+        Post.objects.filter(status=Post.Status.PUBLISHED)
         .filter(Q(category__isnull=True) | Q(tags__isnull=True))
         .distinct()
     )
@@ -128,7 +127,7 @@ def comments_before_post() -> QuerySet[Comment]:
 
 def published_authors_emails() -> list[str]:
     emails = (
-        Post.objects.filter(status=PostStatus.PUBLISHED)
+        Post.objects.filter(status=Post.Status.PUBLISHED)
         .order_by("author__email")
         .values_list("author__email", flat=True)
         .distinct()
@@ -136,7 +135,7 @@ def published_authors_emails() -> list[str]:
     return list(emails)
 
 def published_posts_overview() -> list[dict[str, Any]]:
-    rows = Post.objects.filter(status=PostStatus.PUBLISHED).values(
+    rows = Post.objects.filter(status=Post.Status.PUBLISHED).values(
         "title",
         author_email=F("author__email"),
         category_name=Coalesce(
@@ -150,15 +149,15 @@ def published_posts_overview() -> list[dict[str, Any]]:
 def posts_stats() -> dict[str, Any]:
     return Post.objects.aggregate(
         total=Count("id"),
-        published=Count("id", filter=Q(status=PostStatus.PUBLISHED)),
-        drafts=Count("id", filter=Q(status=PostStatus.DRAFT)),
+        published=Count("id", filter=Q(status=Post.Status.PUBLISHED)),
+        drafts=Count("id", filter=Q(status=Post.Status.DRAFT)),
         first_post_at=Min("created_at"),
         last_post_at=Max("created_at"),
     )
 
 def average_comments_per_post() -> float:
     average = (
-        Post.objects.filter(status=PostStatus.PUBLISHED)
+        Post.objects.filter(status=Post.Status.PUBLISHED)
         .annotate(comment_count=Count("comments"))
         .aggregate(average=Avg("comment_count", default=0.0))["average"]
     )
@@ -170,11 +169,11 @@ def categories_with_post_count() -> QuerySet[Category]:
     return Category.objects.annotate(post_count=Count("post")).order_by("-post_count", "name")
 
 def categories_with_published_count() -> QuerySet[Category]:
-    published = Q(post__status=PostStatus.PUBLISHED)
+    published = Q(post__status=Post.Status.PUBLISHED)
     return Category.objects.annotate(published_count=Count("post"), filter=published)
 
 def top_authors() -> QuerySet[User]:
-    published = Q(posts__status=PostStatus.PUBLISHED)
+    published = Q(posts__status=Post.Status.PUBLISHED)
     return User.objects.annotate(published_count=Count("posts", filter=published)).order_by(
         "-published_count",
         "email",
@@ -206,7 +205,7 @@ def search_users_by_full_name(text: str) -> QuerySet[User]:
 
 def published_posts_per_month() -> list[dict[str, Any]]:
     rows = (
-        Post.objects.filter(status=PostStatus.PUBLISHED)
+        Post.objects.filter(status=Post.Status.PUBLISHED)
         .order_by()
         .annotate(month=TruncMonth("created_at"))
         .values("month")
@@ -231,9 +230,9 @@ def get_or_create_tag(name: str) -> tuple[Tag, bool]:
 def publish_old_drafts(days: int) -> int:
     now = timezone.now()
     return Post.objects.filter(
-        status=PostStatus.DRAFT,
+        status=Post.Status.DRAFT,
         created_at__lt=now - timedelta(days=days),
-    ).update(status=PostStatus.PUBLISHED, updated_at=now)
+    ).update(status=Post.Status.PUBLISHED, updated_at=now)
 
 def tag_category_posts(category_slug: str, tag_slug: str) -> int:
     tag = Tag.objects.get(slug=tag_slug)
@@ -270,7 +269,7 @@ def newest_posts_with_tags() -> list[str]:
     return lines
 
 def categories_with_published_posts() -> dict[str, list[str]]:
-    published = Post.objects.filter(status=PostStatus.PUBLISHED).order_by("-created_at")
+    published = Post.objects.filter(status=Post.Status.PUBLISHED).order_by("-created_at")
     categories = Category.objects.prefetch_related(
         Prefetch("post_set", queryset=published, to_attr="published_posts")
     )
@@ -281,7 +280,7 @@ def categories_with_published_posts() -> dict[str, list[str]]:
 
 def posts_with_last_comment() -> QuerySet[Post]:
     newest_comment = Comment.objects.filter(post=OuterRef("pk")).order_by("-created_at", "-pk")
-    return Post.objects.filter(status=PostStatus.PUBLISHED).annotate(
+    return Post.objects.filter(status=Post.Status.PUBLISHED).annotate(
         last_comment=Subquery(newest_comment.values("body")[:1])
     )
 
@@ -293,7 +292,7 @@ def users_with_draft_as_latest_post() -> QuerySet[User]:
     latest_status = Post.objects.filter(author=OuterRef("pk")).order_by("-created_at", "-pk")
     return User.objects.annotate(
         latest_post_status=Subquery(latest_status.values("status")[:1])
-    ).filter(latest_post_status = PostStatus.DRAFT)
+    ).filter(latest_post_status = Post.Status.DRAFT)
 
 
 

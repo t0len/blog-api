@@ -1,17 +1,21 @@
-from django.db import models
+"""Custom user model. Login is email, not username"""
 
-from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 
+from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
+from django.db.models import BooleanField, CharField, EmailField
 from apps.auths.managers import UserManager
-from apps.auths.constants import FIRST_NAME_MAX_LENGTH, LAST_NAME_MAX_LENGTH
-
 
 class User(AbstractBaseUser, PermissionsMixin):
-    first_name = models.CharField(max_length=FIRST_NAME_MAX_LENGTH)
-    last_name = models.CharField(max_length=LAST_NAME_MAX_LENGTH)
-    email = models.EmailField(unique=True)
-    is_staff = models.BooleanField(default=False)
-    is_active = models.BooleanField(default=True)
+
+    """Project user. ''USERNAME_FIELD'' is email"""
+
+    FIRST_NAME_MAX_LENGTH = 50
+    LAST_NAME_MAX_LENGTH = 50
+    first_name = CharField(max_length=FIRST_NAME_MAX_LENGTH)
+    last_name = CharField(max_length=LAST_NAME_MAX_LENGTH)
+    email = EmailField(unique=True)
+    is_staff = BooleanField(default=False)
+    is_active = BooleanField(default=True)
 
     objects = UserManager()
 
@@ -22,9 +26,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name = 'user'
         verbose_name_plural = 'users'
 
-    def __str__(self):
+    def __str__(self) -> str:
+        """Return the email address"""
         return self.email
 
     def save(self, *args: object, **kwargs: object) -> None:
+        """Keeps email lowercase even when the user is edited outside the manager"""
         self.email = self.email.lower()
         super().save(*args, **kwargs)

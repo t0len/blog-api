@@ -1,0 +1,1 @@
+"""Blog application: posts, comments, categories and tags"""

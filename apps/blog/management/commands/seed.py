@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 from apps.auths.models import User
 from apps.blog.models import Category, Post, Comment, Tag
-from apps.blog.constants import PostStatus
+
 
 
 DEFAULT_USERS = 20
@@ -195,7 +195,7 @@ class Command(BaseCommand):
     def _validate_relations(self, users_count: int, posts_count: int, comments_count: int) -> None:
         if posts_count > 0 and users_count == 0:
             raise CommandError("Cannot create posts without users. Please specify a positive number of users.")
-        published_exists = Post.objects.filter(status=PostStatus.PUBLISHED).exists()
+        published_exists = Post.objects.filter(status=Post.Status.PUBLISHED).exists()
         will_publish = scaled_count(posts_count, PUBLISHED_POST_RATIO)
         if comments_count > 0 and not published_exists and not will_publish:
             raise CommandError("Cannot create comments without published posts. Please specify a positive number of posts to be published.")
@@ -262,7 +262,7 @@ class Command(BaseCommand):
         for index in range(count):
             title = fake.sentence().rstrip(".")
             slug = unique_slug(slugify(title) or "post", used_slugs)
-            status = PostStatus.PUBLISHED if index < published_count else PostStatus.DRAFT
+            status = Post.Status.PUBLISHED if index < published_count else Post.Status.DRAFT
             category = None
             if categories and index >= uncategorized_count:
                 category = random.choice(categories)
@@ -290,8 +290,8 @@ class Command(BaseCommand):
     def _create_comments(self, count: int, new_posts: list[Post]) -> int:
         if count == 0:
             return 0
-        new_published = [post for post in new_posts if post.status == PostStatus.PUBLISHED]
-        published = Post.objects.filter(status=PostStatus.PUBLISHED)
+        new_published = [post for post in new_posts if post.status == Post.Status.PUBLISHED]
+        published = Post.objects.filter(status=Post.Status.PUBLISHED)
         new_ids = [post.pk for post in new_published]
         if new_ids:
             published = published.exclude(pk__in=new_ids)

@@ -12,7 +12,6 @@ from django.utils import timezone
 
 from apps.blog.models import Post, User
 from apps.blog.queries import QUERIES
-from apps.blog.constants import PostStatus
 
 
 PREVIEW_LIMIT = 5
@@ -76,7 +75,7 @@ class Command(BaseCommand):
             SAMPLE_ARGUMENTS[14] = {"start": created_on, "end": created_on}
             SAMPLE_ARGUMENTS[22] = {"text": word}
         email = (
-            User.objects.filter(posts__status=PostStatus.PUBLISHED)
+            User.objects.filter(posts__status=Post.Status.PUBLISHED)
             .order_by("email")
             .values_list("email", flat=True)
             .first()

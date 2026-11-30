@@ -1,35 +1,37 @@
-import os
 
 from datetime import timedelta
 
 
 
-from settings.conf import BASE_DIR as BASE_DIR  # noqa
-from settings.conf import SECRET_KEY, ALLOWED_HOSTS, ENV_ID  # noqa
-from django.urls import reverse_lazy  # noqa
+from django.urls import reverse_lazy  
 
 from apps.blog.callbacks import (
-    posts_all_link,
-    posts_published_link,
-    posts_drafts_link,
     posts_all_active,
-    posts_published_active,
+    posts_all_link,
     posts_drafts_active,
+    posts_drafts_link,
+    posts_published_active,
+    posts_published_link,
 )
+from settings import conf
 from settings.constants import(
     ACCESS_TOKEN_LIFETIME_MINUTES,
-    REFRESH_TOKEN_LIFETIME_DAYS,
     AUTH_USER_MODEL_LABEL,
     AUTHS_APP,
     BLOG_APP,
-)  # noqa
-# ----------------------------------------------
-# Apps
-#
+    
+    REFRESH_TOKEN_LIFETIME_DAYS,
+)
+
+BASE_DIR = conf.BASE_DIR
+SECRET_KEY = conf.SECRET_KEY
+ALLOWED_HOSTS = conf.ALLOWED_HOSTS
+ENV_ID = conf.ENV_ID
+REDIS_URL = conf.REDIS_URL
 
 DEBUG = False
 
-INSTALLED_APPS = [
+DJANGO_APPS = [
     "unfold",
     "unfold.contrib.filters",
     "unfold.contrib.forms",
@@ -39,12 +41,17 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    AUTHS_APP,
-    BLOG_APP,
     'rest_framework',
     'rest_framework_simplejwt',
     
 ]
+
+LOCAL_APPS = [
+    AUTHS_APP,
+    BLOG_APP,
+]
+
+INSTALLED_APPS = DJANGO_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -110,6 +117,9 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
+    'DEFAULT_PERMISSION_CLASSES': (
+            'rest_framework.permissions.IsAuthenticated',
+        ),
 }
 
 
@@ -118,10 +128,18 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=REFRESH_TOKEN_LIFETIME_DAYS),
 }
 
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": REDIS_URL,
+    }
+}
+CELERY_BROKER_URL = REDIS_URL
+DEFAULT_FROM_EMAIL = 'noreply@blog.local'
 LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "handlers": {
+    'version': 1,
+    'disable_existing_loggers' : False,
+    'handlers': {
         "file": {
             'class': 'logging.FileHandler',
             'filename': BASE_DIR / 'logs' / 'blog.log',
