@@ -3,7 +3,7 @@ from django.contrib.auth.admin import GroupAdmin as BaseGroupAdmin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import Group
 from django.db import models
-from django.db.models import Count, QuerySet
+from django.db.models import Count, QuerySet, TextField
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -179,7 +179,7 @@ class PostAdmin(ModelAdmin):
     actions_detail = ("open_comments",)
     actions_submit_line = ("save_and_publish",)
     formfield_overrides = {
-        models.TextField: {"widget": WysiwygWidget},
+        TextField: {"widget": WysiwygWidget},
     }
     fieldsets = (
         (

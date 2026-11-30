@@ -21,10 +21,9 @@ def environment_callback(request: HttpRequest) -> list[str]:
     return ["Local", "warning"]
 
 def draft_badge(request: HttpRequest) -> int:
-    from apps.blog.constants import PostStatus
     from apps.blog.models import Post
 
-    return Post.objects.filter(status=PostStatus.DRAFT).count()
+    return Post.objects.filter(status=Post.Status.DRAFT).count()
 
 def superuser_required(request: HttpRequest) -> bool:
     return bool(request.user.is_superuser)
@@ -52,11 +51,11 @@ def dashboard_callback(request: HttpRequest, context: dict[str, Any]) -> dict[st
     from django.db.models import Count
     from apps.auths.models import User
     from apps.blog.models import Post, Comment, Category
-    from apps.blog.constants import PostStatus
+    
 
     users_total = User.objects.count()
-    published = Post.objects.filter(status=PostStatus.PUBLISHED).count()
-    drafts = Post.objects.filter(status=PostStatus.DRAFT).count()
+    published = Post.objects.filter(status=Post.Status.PUBLISHED).count()
+    drafts = Post.objects.filter(status=Post.Status.DRAFT).count()
     comments_total = Comment.objects.count()
     posts_total = published + drafts
     published_share = round(published * 100 / posts_total, 1) if posts_total else 0

@@ -70,3 +70,45 @@ python manage.py seed --clear
 ![Post edit](docs/post-edit.jpg)
 
 ![User list](docs/user-list.jpg)
+
+## API
+
+URLs have no trailing slash. A client sends the access token as Authorization: Bearer <access token>. Login and refresh put tokens in response headers, not in the body.
+
+| Method | URL | Who |
+| --- | --- | --- |
+| POST | /api/auths/v1/users/register | everyone |
+| POST | /api/auths/v1/users/login | everyone |
+| POST | /api/auths/v1/token/refresh | everyone |
+| GET, PATCH | /api/auths/v1/users/me | logged in |
+| GET | /api/blog/v1/categories | everyone |
+| GET | /api/blog/v1/tags | everyone |
+| GET | /api/blog/v1/posts | everyone |
+| POST | /api/blog/v1/posts | logged in |
+| GET | /api/blog/v1/posts/<id> | everyone; a draft only for its author |
+| PATCH | /api/blog/v1/posts/<id> | the author |
+| DELETE | /api/blog/v1/posts/<id> | the author or staff |
+| GET | /api/blog/v1/posts/<id>/comments | everyone |
+| POST | /api/blog/v1/posts/<id>/comments | logged in |
+
+Login answer: the profile is in the body, X-Access-Token and X-Refresh-Token are headers. Refresh sends {"refresh": "..."} and returns the new access token in X-Access-Token.
+
+Seeded users log in with password123.
+
+The Postman collection is docs/blog-api.postman_collection.json.
+
+## Redis and Celery
+
+Redis caches the category and tag lists for 10 minutes and is also the Celery queue. BLOG_REDIS_URL is already read in settings/conf.py.
+
+docker run -d --name blog-redis -p 6379:6379 redis:7
+docker exec -it blog-redis redis-cli ping
+
+ping answers PONG. Start the site and the worker in two terminals. On Windows add --pool=solo.
+
+python manage.py migrate
+python manage.py seed
+python manage.py runserver
+celery -A settings worker --loglevel=info --pool=solo
+
+A new comment on someone else's post prints an email in the worker terminal. A comment on your own post does not.

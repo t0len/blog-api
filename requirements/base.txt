@@ -4,3 +4,5 @@ djangorestframework-simplejwt
 python-decouple
 django-unfold==0.108.0
 Faker==40.44.0
+redis==5.2.1
+celery[redis]==5.4.0
